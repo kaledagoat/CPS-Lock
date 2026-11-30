@@ -13,4 +13,6 @@ Locks your clicks to a set **CPS** (clicks per second), mainly for spam.
 - <cy>F7</c>: lock on / off
 - <cy>Page Up / Page Down</c>: raise / lower the locked CPS
 
-All keys can be changed in the settings. A small label in the corner shows the lock, whether the stream is running, and the clicks the game actually got in the last second.
+All keys can be changed in the settings. A small label in the corner shows the lock, whether the stream is running, how fast you click (**you**) and how many clicks the player actually gets (**game**). With the lock on, **game** never goes over the lock.
+
+The lock runs before other mods' click hooks, so CPS counters, replay bots and similar mods only see the clicks that get through. Counters that read your keyboard or mouse directly will still show how fast you click.

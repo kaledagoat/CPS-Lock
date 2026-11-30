@@ -6,12 +6,14 @@
 #include <Geode/loader/ModEvent.hpp>
 #include <Geode/loader/SettingV3.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/ui/Label.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/utils/casts.hpp>
 
 #include <algorithm>
+#include <deque>
 #include <vector>
 
 using namespace geode::prelude;
@@ -29,6 +31,21 @@ namespace {
     bool g_inTick = false;    // inside one of the game's physics ticks
     bool g_injecting = false; // handing the scheduler's own clicks to the game
     double g_timestamps[2] = { 0.0, 0.0 };
+
+    // Inputs the game hands over mid-tick apply on the current tick, otherwise on the next one.
+    int currentTick() { return g_inTick ? g_tick : g_tick + 1; }
+
+    // Presses during the last second of game time, for the label.
+    struct ClickRate {
+        std::deque<int> ticks;
+        void add(int tick) { ticks.push_back(tick); }
+        int count(int now) {
+            while (!ticks.empty() && ticks.front() <= now - static_cast<int>(kTicksPerSecond)) ticks.pop_front();
+            return static_cast<int>(ticks.size());
+        }
+    };
+    ClickRate g_yourClicks; // what you pressed (player 1)
+    ClickRate g_gameClicks; // what player 1 actually received, counted where CPS counters count it
 
     Mod* mod() { return Mod::get(); }
     bool lockOn() { return mod()->getSettingValue<bool>("enabled"); }
@@ -70,17 +87,24 @@ namespace {
 // ---------------------------------------------------------------------------------------------- input
 
 class $modify(CLGameLayer, GJBaseGameLayer) {
+    static void onModify(auto& self) {
+        // Run before every other mod's handleButton hook (CPS counters, replay bots, input mods). Clicks
+        // the lock drops or moves then never reach them, and everything after the lock sees exactly the
+        // clicks the game gets.
+        (void)self.setHookPriority("GJBaseGameLayer::handleButton", Priority::First);
+    }
+
     void handleButton(bool down, int button, bool isPlayer1) {
         if (g_injecting || button != kJumpButton || !isLive(this)) {
             return GJBaseGameLayer::handleButton(down, button, isPlayer1);
         }
         int const player = isPlayer1 ? 0 : 1;
+        int const tick = currentTick();
+        if (down && player == 0) g_yourClicks.add(tick);
         if (!lockApplies(player)) {
             return GJBaseGameLayer::handleButton(down, button, isPlayer1);
         }
 
-        // Inputs the game hands over mid-tick apply on the current tick, otherwise on the next one.
-        int const tick = g_inTick ? g_tick : g_tick + 1;
         auto decision = down ? g_players[player].onPress(tick) : g_players[player].onRelease(tick);
         if (decision == cl::Decision::PassThrough) {
             return GJBaseGameLayer::handleButton(down, button, isPlayer1);
@@ -102,7 +126,9 @@ class $modify(CLGameLayer, GJBaseGameLayer) {
                     double saved = m_timestamp;
                     m_timestamp = g_timestamps[player];
                     g_injecting = true;
-                    this->handleButton(down, kJumpButton, player == 0);
+                    // Through the game's own entry point, so the click runs through every mod's
+                    // handleButton hook (counters, bots...) before the game, like a real one.
+                    static_cast<GJBaseGameLayer*>(this)->handleButton(down, kJumpButton, player == 0);
                     g_injecting = false;
                     m_timestamp = saved;
                 }
@@ -113,10 +139,24 @@ class $modify(CLGameLayer, GJBaseGameLayer) {
     }
 };
 
+// ---------------------------------------------------------------------------------------------- counting
+
+class $modify(CLPlayerObject, PlayerObject) {
+    bool pushButton(PlayerButton button) {
+        bool const result = PlayerObject::pushButton(button);
+        if (button == PlayerButton::Jump) {
+            auto play = PlayLayer::get();
+            if (play && play->m_player1 == this) g_gameClicks.add(currentTick());
+        }
+        return result;
+    }
+};
+
 // ---------------------------------------------------------------------------------------------- label
 
 namespace {
-    // Small corner readout: the lock, the stream state and the clicks the game actually got.
+    // Small corner readout: the lock, the stream state, how fast you click and how many clicks the
+    // player actually gets. With the lock on, "game" should never go over the lock.
     class CpsReadout : public CCNode {
     public:
         static CpsReadout* create() {
@@ -141,15 +181,22 @@ namespace {
         }
 
         void update(float) override {
-            bool show = mod()->getSettingValue<bool>("show-label") && lockOn();
+            bool show = mod()->getSettingValue<bool>("show-label");
             this->setVisible(show);
             if (!show) return;
             auto win = CCDirector::get()->getWinSize();
             this->setPosition(ccp(6.f, win.height - 26.f));
             auto const& s = g_players[0];
-            m_label->setText(fmt::format(
-                "CPS lock {:g}{}  |  {} cps", s.config().cps, s.spamming() ? "  STREAM" : "", s.clicksLastSecond(g_tick)
-            ));
+            int const you = g_yourClicks.count(g_tick);
+            int const game = g_gameClicks.count(g_tick);
+            if (lockOn()) {
+                m_label->setText(fmt::format(
+                    "CPS lock {:g}{}  |  you {}  game {}", s.config().cps, s.spamming() ? "  STREAM" : "", you, game
+                ));
+            }
+            else {
+                m_label->setText(fmt::format("CPS lock off  |  you {}  game {}", you, game));
+            }
             m_label->setColor(mod()->getSettingValue<ccColor3B>("label-color"));
             m_label->setOpacity(static_cast<GLubyte>(std::clamp<int64_t>(mod()->getSettingValue<int64_t>("label-opacity"), 30, 255)));
         }
@@ -164,6 +211,8 @@ namespace {
 class $modify(CLPlayLayer, PlayLayer) {
     bool init(GJGameLevel* level, bool dontCreateObjects) {
         g_tick = 0;
+        g_yourClicks = {};
+        g_gameClicks = {};
         for (auto& s : g_players) s = cl::Scheduler();
         applyConfig();
         if (!PlayLayer::init(level, dontCreateObjects)) return false;

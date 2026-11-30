@@ -8,7 +8,7 @@
 	},
 	"id": "starryprojection-dev.cps-lock",
 	"name": "CPS Lock",
-	"version": "v1.0.0",
+	"version": "v1.0.1",
 	"developer": "StarryProjection Dev",
 	"description": "Locks your clicks to a set CPS for spam: evens out your clicks and can turn spam at the cap into a perfectly straight stream.",
 	"tags": ["gameplay", "cheat"],
@@ -126,6 +126,7 @@
 		"show-label": {
 			"type": "bool",
 			"name": "Show the CPS label in levels",
+			"description": "Shows the lock, whether the perfect stream is running, how fast you click (<cy>you</c>) and how many clicks the player actually gets (<cy>game</c>), both over the last second.",
 			"default": true
 		},
 		"label-color": {
