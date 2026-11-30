@@ -1,0 +1,150 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "starryprojection-dev.cps-lock",
+	"name": "CPS Lock",
+	"version": "v1.0.0",
+	"developer": "StarryProjection Dev",
+	"description": "Locks your clicks to a set CPS for spam: evens out your clicks and can turn spam at the cap into a perfectly straight stream.",
+	"tags": ["gameplay", "cheat"],
+	"settings": {
+		"lock-title": {
+			"type": "title",
+			"name": "Lock"
+		},
+		"enabled": {
+			"type": "bool",
+			"name": "Lock on",
+			"description": "Also toggled in game with the toggle key (F7 by default).",
+			"default": true
+		},
+		"cps": {
+			"type": "float",
+			"name": "Locked CPS",
+			"description": "Clicks per second the lock allows. Change it in game with Page Up / Page Down.",
+			"default": 15.0,
+			"min": 1.0,
+			"max": 120.0,
+			"control": {
+				"slider": true,
+				"slider-step": 0.5,
+				"arrows": true,
+				"arrow-step": 1.0,
+				"big-arrows": true,
+				"big-arrow-step": 5.0,
+				"input": true
+			}
+		},
+		"even-spacing": {
+			"type": "bool",
+			"name": "Even spacing",
+			"description": "<cg>On</c>: clicks that come too fast are moved onto an exact rhythm at the locked CPS (only ever later, never earlier). <cy>Off</c>: they're dropped instead, and every other click keeps its own timing.",
+			"default": true
+		},
+		"perfect-spam": {
+			"type": "bool",
+			"name": "Perfect spam at the cap",
+			"description": "When your clicking reaches the locked CPS, the mod takes over with a perfectly straight stream at exactly that CPS, for as long as you keep spamming. Slow down and your own clicks take over again.",
+			"default": true
+		},
+		"spam-press-length": {
+			"type": "int",
+			"name": "Stream click length (%)",
+			"description": "How much of each perfect-spam click the button is held down.",
+			"default": 50,
+			"min": 10,
+			"max": 90,
+			"control": {
+				"slider": true,
+				"slider-step": 5,
+				"arrows": true,
+				"arrow-step": 5,
+				"input": true
+			}
+		},
+		"max-backlog": {
+			"type": "int",
+			"name": "Even spacing: clicks that may wait",
+			"description": "How many clicks can wait for their slot on the rhythm before extra ones are dropped. Higher keeps more of your clicks but lets them fall further behind.",
+			"default": 2,
+			"min": 0,
+			"max": 6,
+			"control": {
+				"arrows": true,
+				"slider": true,
+				"slider-step": 1,
+				"input": false
+			}
+		},
+		"player-2": {
+			"type": "bool",
+			"name": "Also lock player 2",
+			"description": "For two-player levels.",
+			"default": false
+		},
+		"keys-title": {
+			"type": "title",
+			"name": "Keys"
+		},
+		"toggle-key": {
+			"type": "keybind",
+			"name": "Toggle the lock",
+			"default": "F7"
+		},
+		"cps-up-key": {
+			"type": "keybind",
+			"name": "Raise CPS",
+			"default": "PageUp"
+		},
+		"cps-down-key": {
+			"type": "keybind",
+			"name": "Lower CPS",
+			"default": "PageDown"
+		},
+		"cps-step": {
+			"type": "float",
+			"name": "CPS change per key press",
+			"default": 1.0,
+			"min": 0.5,
+			"max": 10.0,
+			"control": {
+				"arrows": true,
+				"arrow-step": 0.5,
+				"slider": false,
+				"input": true
+			}
+		},
+		"label-title": {
+			"type": "title",
+			"name": "On-screen label"
+		},
+		"show-label": {
+			"type": "bool",
+			"name": "Show the CPS label in levels",
+			"default": true
+		},
+		"label-color": {
+			"type": "rgb",
+			"name": "Label color",
+			"default": "#ffffff"
+		},
+		"label-opacity": {
+			"type": "int",
+			"name": "Label opacity",
+			"default": 180,
+			"min": 30,
+			"max": 255,
+			"control": {
+				"slider": true,
+				"slider-step": 5,
+				"arrows": false,
+				"input": true
+			}
+		}
+	}
+}
