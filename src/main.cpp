@@ -13,7 +13,9 @@
 #include <Geode/utils/casts.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <deque>
+#include <string>
 #include <vector>
 
 using namespace geode::prelude;
@@ -22,7 +24,7 @@ using namespace geode::prelude;
 
 namespace {
     constexpr int kJumpButton = 1;
-    constexpr double kTicksPerSecond = 240.0;
+    constexpr double kDefaultTickRate = 240.0; // GD 2.2 without a TPS bypass
     constexpr double kMinCps = 1.0;
     constexpr double kMaxCps = 120.0; // a click needs at least one tick down and one up
 
@@ -32,6 +34,10 @@ namespace {
     bool g_injecting = false; // handing the scheduler's own clicks to the game
     double g_timestamps[2] = { 0.0, 0.0 };
 
+    // The game's real tick rate, measured from the length of its ticks (a TPS bypass changes it).
+    double g_tickRate = kDefaultTickRate;
+    std::vector<float> g_tickLengths;
+
     // Inputs the game hands over mid-tick apply on the current tick, otherwise on the next one.
     int currentTick() { return g_inTick ? g_tick : g_tick + 1; }
 
@@ -40,7 +46,8 @@ namespace {
         std::deque<int> ticks;
         void add(int tick) { ticks.push_back(tick); }
         int count(int now) {
-            while (!ticks.empty() && ticks.front() <= now - static_cast<int>(kTicksPerSecond)) ticks.pop_front();
+            int const window = static_cast<int>(std::lround(g_tickRate));
+            while (!ticks.empty() && ticks.front() <= now - window) ticks.pop_front();
             return static_cast<int>(ticks.size());
         }
     };
@@ -57,8 +64,36 @@ namespace {
         c.perfectSpam = mod()->getSettingValue<bool>("perfect-spam");
         c.spamPressShare = static_cast<double>(mod()->getSettingValue<int64_t>("spam-press-length")) / 100.0;
         c.maxBacklog = static_cast<int>(mod()->getSettingValue<int64_t>("max-backlog"));
-        c.tickRate = kTicksPerSecond;
+        c.wholeTicks = mod()->getSettingValue<bool>("whole-ticks");
+        c.tickRate = g_tickRate;
         return c;
+    }
+
+    // "15" or, when whole ticks round it down, "35 (34.3)".
+    std::string describeLock(cl::Scheduler const& s) {
+        double const set = s.config().cps;
+        double const real = s.effectiveCps();
+        return std::fabs(real - set) > 0.05 ? fmt::format("{:g} ({:.1f})", set, real) : fmt::format("{:g}", set);
+    }
+
+    // Keep the lock in step with the game's tick rate: a median of recent tick lengths, applied once it
+    // has really changed (so one odd tick can't shift the rhythm).
+    void noteTickLength(float dt) {
+        if (!(dt > 0.f) || dt > 0.1f) return;
+        g_tickLengths.push_back(dt);
+        if (g_tickLengths.size() > 32) g_tickLengths.erase(g_tickLengths.begin());
+        if (g_tickLengths.size() < 8) return;
+        auto sorted = g_tickLengths;
+        std::sort(sorted.begin(), sorted.end());
+        double const rate = 1.0 / sorted[sorted.size() / 2];
+        if (std::fabs(rate - g_tickRate) > g_tickRate * 0.01) {
+            g_tickRate = rate;
+            for (auto& s : g_players) {
+                auto c = s.config();
+                c.tickRate = rate;
+                s.configure(c);
+            }
+        }
     }
 
     void applyConfig() {
@@ -116,6 +151,7 @@ class $modify(CLGameLayer, GJBaseGameLayer) {
         if (isLive(this)) {
             ++g_tick;
             g_inTick = true;
+            noteTickLength(dt);
             // Clicks the scheduler made for this tick go in before the game handles its input queue.
             // (Collected even while the lock is off, so anything it still holds gets let go.)
             std::vector<bool> events;
@@ -191,7 +227,8 @@ namespace {
             int const game = g_gameClicks.count(g_tick);
             if (lockOn()) {
                 m_label->setText(fmt::format(
-                    "CPS lock {:g}{}  |  you {}  game {}", s.config().cps, s.spamming() ? "  STREAM" : "", you, game
+                    "CPS lock {}{}  |  you {}  game {}{}", describeLock(s), s.spamming() ? "  STREAM" : "", you, game,
+                    std::fabs(g_tickRate - kDefaultTickRate) > 2.0 ? fmt::format("  |  {:.0f} TPS", g_tickRate) : std::string()
                 ));
             }
             else {
@@ -251,7 +288,7 @@ $on_game(Loaded) {
         bool on = !lockOn();
         mod()->setSettingValue<bool>("enabled", on);
         if (!on) resetAll();
-        toast(on ? fmt::format("CPS lock on ({:g})", readConfig().cps) : std::string("CPS lock off"));
+        toast(on ? fmt::format("CPS lock on ({})", describeLock(g_players[0])) : std::string("CPS lock off"));
     });
     auto nudge = [](double direction) {
         double step = std::max(0.1, mod()->getSettingValue<double>("cps-step"));
@@ -259,7 +296,7 @@ $on_game(Loaded) {
         cps = std::round(cps * 10.0) / 10.0;
         mod()->setSettingValue<double>("cps", cps);
         applyConfig();
-        toast(fmt::format("CPS lock: {:g}", cps));
+        toast(fmt::format("CPS lock: {}", describeLock(g_players[0])));
     };
     listenForKeybindSettingPresses("cps-up-key", [nudge](Keybind const&, bool down, bool, double) {
         if (down) nudge(+1.0);

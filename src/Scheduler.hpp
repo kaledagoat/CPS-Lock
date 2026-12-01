@@ -11,7 +11,8 @@ namespace cl {
         bool perfectSpam = true;    // when the player's clicking reaches the cap, take over with a perfect stream
         double spamPressShare = 0.5; // part of each perfect-spam click the button is held down (0..1)
         int maxBacklog = 2;          // even spacing: clicks that may wait for their slot before extra ones are dropped
-        double tickRate = 240.0;     // physics ticks per second
+        bool wholeTicks = true;      // every gap the same whole number of ticks (rounds the lock down to fit)
+        double tickRate = 240.0;     // physics ticks per second (measured from the game)
     };
 
     enum class Decision : uint8_t {
@@ -44,6 +45,8 @@ namespace cl {
         int clicksLastSecond(int tick) const;
         // Ticks between two clicks at the locked rate.
         double interval() const;
+        // The rate the lock actually runs at (lower than the setting when whole ticks round it down).
+        double effectiveCps() const;
 
     private:
         void emit(std::vector<bool>& out, int tick, bool down);

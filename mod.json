@@ -8,7 +8,7 @@
 	},
 	"id": "starryprojection-dev.cps-lock",
 	"name": "CPS Lock",
-	"version": "v1.0.1",
+	"version": "v1.1.0",
 	"developer": "StarryProjection Dev",
 	"description": "Locks your clicks to a set CPS for spam: evens out your clicks and can turn spam at the cap into a perfectly straight stream.",
 	"tags": ["gameplay", "cheat"],
@@ -50,6 +50,12 @@
 			"type": "bool",
 			"name": "Perfect spam at the cap",
 			"description": "When your clicking reaches the locked CPS, the mod takes over with a perfectly straight stream at exactly that CPS, for as long as you keep spamming. Slow down and your own clicks take over again.",
+			"default": true
+		},
+		"whole-ticks": {
+			"type": "bool",
+			"name": "Perfectly even clicks",
+			"description": "Keeps every gap between clicks the same whole number of game ticks, so straight fly and wave spam stay perfectly level. The game runs 240 ticks a second, so when your CPS doesn't divide evenly the lock rounds down to the nearest rate it can hold evenly (35 becomes 34.3, shown on the label). <cy>Off</c>: the average is exactly your CPS, but gaps can differ by a tick (35 CPS goes 7 7 7 7 7 7 6).",
 			"default": true
 		},
 		"spam-press-length": {

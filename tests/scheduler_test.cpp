@@ -167,12 +167,51 @@ int main() {
     {
         LockConfig cfg;
         cfg.cps = 13;
+        cfg.wholeTicks = false;
         auto r = play(cfg, every(0, 15, 80), 5, 1300);
         auto p = pressTicks(r);
         int inSecond = 0;
         for (int x : p) if (x >= 240 && x < 480) ++inSecond;
-        std::printf("\nPerfect spam at 13 CPS: %d clicks in one second\n", inSecond);
+        std::printf("\nPerfect spam at 13 CPS (whole ticks off): %d clicks in one second\n", inSecond);
         expect(inSecond == 13, "the stream averages exactly the locked CPS");
+    }
+
+    // ---- perfectly even clicks: every gap identical, even when the CPS isn't a whole number of ticks
+    for (double cps : { 35.0, 45.0, 13.0 }) {
+        LockConfig cfg;
+        cfg.cps = cps;
+        auto r = play(cfg, every(0, 3, 400), 1, 1300); // spamming far past the cap
+        auto p = pressTicks(r);
+        std::vector<int> gaps;
+        for (size_t i = 1; i < p.size(); ++i) if (p[i - 1] >= 60 && p[i] <= 1150) gaps.push_back(p[i] - p[i - 1]);
+        bool same = !gaps.empty() && std::all_of(gaps.begin(), gaps.end(), [&](int g) { return g == gaps.front(); });
+        int most = 0;
+        for (size_t i = 0; i < p.size(); ++i) {
+            int n = 0;
+            for (size_t j = i; j < p.size() && p[j] < p[i] + 240; ++j) ++n;
+            most = std::max(most, n);
+        }
+        Scheduler probe;
+        probe.configure(cfg);
+        std::printf("\nWhole ticks at %g CPS: every gap %d ticks = %d, runs at %.2f CPS, most in any second %d\n",
+            cps, gaps.empty() ? 0 : gaps.front(), same, probe.effectiveCps(), most);
+        expect(same, "every stream gap is the same number of ticks");
+        expect(most <= static_cast<int>(cps), "never more clicks in a second than the lock");
+        expect(r.doublePresses == 0 && r.doubleReleases == 0 && !r.stuckDown, "presses and releases stay paired");
+    }
+
+    // ---- a faster game (TPS bypass): the rhythm follows the real tick rate
+    {
+        LockConfig cfg;
+        cfg.cps = 15;
+        cfg.tickRate = 480;
+        auto r = play(cfg, every(0, 6, 300), 2, 1900);
+        auto p = pressTicks(r);
+        std::vector<int> gaps;
+        for (size_t i = 1; i < p.size(); ++i) if (p[i - 1] >= 120 && p[i] <= 1750) gaps.push_back(p[i] - p[i - 1]);
+        bool all32 = !gaps.empty() && std::all_of(gaps.begin(), gaps.end(), [](int g) { return g == 32; });
+        std::printf("\n15 CPS at 480 ticks a second: stream gaps all 32 ticks = %d\n", all32);
+        expect(all32, "at 480 TPS a 15 CPS stream is a click every 32 ticks");
     }
 
     // ---- level restart while the stream holds the button

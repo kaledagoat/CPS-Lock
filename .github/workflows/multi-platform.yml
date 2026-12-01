@@ -57,9 +57,6 @@ jobs:
         with:
           combine: true
           target: ${{ matrix.config.target }}
-          # Pinned: geode-sdk/bindings 28efafb0 (#1635) declares LevelSettingsLayer::create as void in
-          # its Windows inline file, which doesn't compile. Remove this line once that is fixed upstream.
-          bindings-ref: b9817432430b9ec50671f73acda1b8198a76b16d
 
   package:
     name: Package builds

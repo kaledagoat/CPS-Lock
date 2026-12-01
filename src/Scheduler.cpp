@@ -29,7 +29,16 @@ namespace cl {
     }
 
     double Scheduler::interval() const {
-        return m_config.tickRate / m_config.cps;
+        double const exact = m_config.tickRate / m_config.cps;
+        if (!m_config.wholeTicks) return exact;
+        // A gap that isn't a whole number of ticks can only be made by mixing longer and shorter ones
+        // (35 CPS = 6.86 ticks: 7 7 7 7 7 7 6), which makes straight fly and wave spam wobble. Round up to
+        // the next whole tick instead, so every gap is identical and the lock is never exceeded.
+        return std::max(2.0, std::ceil(exact - 1e-6));
+    }
+
+    double Scheduler::effectiveCps() const {
+        return m_config.tickRate / this->interval();
     }
 
     void Scheduler::emit(std::vector<bool>& out, int tick, bool down) {
